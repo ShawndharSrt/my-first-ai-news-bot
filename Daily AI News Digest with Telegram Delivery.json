@@ -1,0 +1,413 @@
+{
+  "name": "Daily AI News Digest with Telegram Delivery",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/everything",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "AI OR artificial intelligence"
+            },
+            {
+              "name": "from",
+              "value": "={{ $now.minus({days: 1}).toFormat('yyyy-MM-dd') }}"
+            },
+            {
+              "name": "to",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}"
+            },
+            {
+              "name": "sortBy",
+              "value": "popularity"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            },
+            {
+              "name": "apiKey",
+              "value": "={{ $env.NEWS_API_KEY }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{ $env.NEWS_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4bed3805-cf69-47d8-bfe4-b59baf24ee7d",
+      "name": "Fetch AI News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "articles",
+        "options": {}
+      },
+      "id": "ab8c802f-7e6a-46a3-bffe-e11fd06e5e67",
+      "name": "Split Articles",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        704,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "id": "38cd2606-7bc0-483c-9694-7d0490f1b279",
+      "name": "Top 5 Articles",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        928,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4.1-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Summarize the following news article in exactly three concise sentences.\n\nTitle: {{ $json.title }}\nDescription: {{ $json.description }}\nContent: {{ $json.content }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "9c08b940-626c-4ad0-b997-85af5ef2a963",
+      "name": "Summarize Articles",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1152,
+        304
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "USE_ENV_VARIABLE",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "summaries",
+        "options": {}
+      },
+      "id": "a3e7b37e-68c7-4583-93ad-2eb695a68678",
+      "name": "Combine Summaries",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1728,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "prompt": "=Create an engaging image based on this news summary: {{ $json.summaries?.[0]?.summary || 'Latest AI industry developments' }}",
+        "options": {}
+      },
+      "id": "ace57a5f-8474-403a-80c9-9ac09b16470a",
+      "name": "Generate Image",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1952,
+        304
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "USE_ENV_VARIABLE",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "caption",
+              "value": "=🤖 *AI News Daily Digest*\n\n{{ $json.summaries?.length\n  ? $json.summaries.map((item, index) =>\n`${index + 1}. *${item.title}*\n${item.summary}\n[Read more](${item.url})`\n).join('\\n\\n')\n  : 'No news available today.'\n}}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "imageUrl",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "855d002c-1824-4875-b1cc-87694f4eb5f5",
+      "name": "Prepare Telegram Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2176,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "958477793",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "={{ $json.caption.substring(0, 1000) }}",
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "f09ec071-b235-4005-ab97-a7775b0b9fbe",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2400,
+        304
+      ],
+      "webhookId": "bb595ffb-0547-4744-9872-021ed1cf1c67",
+      "credentials": {
+        "telegramApi": {
+          "id": "USE_ENV_VARIABLE",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 13
+            }
+          ]
+        }
+      },
+      "id": "c9bcf00a-a9b0-4f3f-8673-5efc75fea292",
+      "name": "Daily 1pm Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "title",
+              "value": "={{ $('Top 5 Articles').item.json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "url",
+              "value": "={{ $('Top 5 Articles').item.json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "summary",
+              "value": "={{ $json.output[0].content[0].text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a07f7280-534c-4aa9-8f62-08f8a460c354",
+      "name": "Combine Article with Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1504,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2064,
+        544
+      ],
+      "id": "4b523a98-4b98-44b4-9000-0bb05ff70a7c",
+      "name": "Merge"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Top 5 Articles": {
+      "main": [
+        [
+          {
+            "node": "Summarize Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch AI News": {
+      "main": [
+        [
+          {
+            "node": "Split Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Articles": {
+      "main": [
+        [
+          {
+            "node": "Top 5 Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Articles": {
+      "main": [
+        [
+          {
+            "node": "Combine Article with Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Summaries": {
+      "main": [
+        [
+          {
+            "node": "Generate Image",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Generate Image": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 1pm Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch AI News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Article with Summary": {
+      "main": [
+        [
+          {
+            "node": "Combine Summaries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Prepare Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Telegram": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "30c0e693-0ebc-4b7e-89ef-4d2a9d491f26",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3d7d75b1f6890b5ceb325bfc4f498031c804de82b2913bc2a9efcc271ab4de29"
+  },
+  "id": "Ggrwc2WOmpciWTNm",
+  "tags": []
+}
